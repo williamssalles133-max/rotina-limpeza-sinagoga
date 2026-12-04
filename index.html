@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rotina de Limpeza - Sinagoga de Copacabana</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    .task-card { transition: all 0.2s; }
+    .task-card:hover { transform: translateY(-2px); }
+    .color-bar { width: 6px; border-radius: 3px; }
+    .calendar-day { min-height: 40px; }
+    .calendar-day.has-tasks { font-weight: 600; }
+    .calendar-day.selected { background: #1e40af; color: white; }
+    .calendar-day.today { border: 2px solid #3b82f6; }
+    .done { background-color: #f0fdf4; border-left: 4px solid #22c55e; }
+    .pending { background-color: #fffbeb; border-left: 4px solid #f59e0b; }
+  </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+  <div class="container mx-auto p-4 max-w-7xl">
+    <!-- Header -->
+    <header class="mb-6 text-center">
+      <h1 class="text-3xl md:text-4xl font-bold text-gray-800">Rotina de Limpeza e Organização</h1>
+      <p class="text-xl text-gray-600 mt-1">Sinagoga de Copacabana</p>
+    </header>
+
+    <!-- Legend -->
+    <div class="bg-white rounded-lg shadow p-4 mb-6 flex flex-wrap gap-6 justify-center items-center">
+      <span class="font-semibold text-gray-700">Funcionários:</span>
+      <div class="flex items-center gap-2">
+        <div class="color-bar h-6 bg-blue-500"></div>
+        <span>William</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <div class="color-bar h-6 bg-green-500"></div>
+        <span>Guilherme</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <div class="color-bar h-6 bg-amber-500"></div>
+        <span>Wallace</span>
+      </div>
+    </div>
+
+    <div class="flex flex-col lg:flex-row gap-6">
+      <!-- Calendar -->
+      <div class="bg-white rounded-xl shadow-lg p-4 lg:w-96">
+        <div class="flex justify-between items-center mb-4">
+          <button id="prev-month" class="p-2 hover:bg-gray-100 rounded-lg"><i class="fas fa-chevron-left"></i></button>
+          <h2 id="month-year" class="text-xl font-bold text-gray-800"></h2>
+          <button id="next-month" class="p-2 hover:bg-gray-100 rounded-lg"><i class="fas fa-chevron-right"></i></button>
+        </div>
+        <div class="grid grid-cols-7 gap-1 text-center text-sm font-semibold text-gray-600 mb-2">
+          <div>Dom</div><div>Seg</div><div>Ter</div><div>Qua</div><div>Qui</div><div>Sex</div><div>Sáb</div>
+        </div>
+        <div id="calendar-grid" class="grid grid-cols-7 gap-1"></div>
+      </div>
+
+      <!-- Tasks Panel -->
+      <div class="flex-1">
+        <div class="bg-white rounded-xl shadow-lg p-6">
+          <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
+            <div>
+              <h2 id="selected-date-title" class="text-2xl font-bold text-gray-800"></h2>
+              <p id="progress-text" class="text-gray-600 mt-1"></p>
+            </div>
+            <div class="flex gap-2">
+              <button id="today-btn" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm">Hoje</button>
+            </div>
+          </div>
+          <div id="tasks-container" class="space-y-3"></div>
+        </div>
+
+        <!-- Pendências -->
+        <div class="bg-yellow-50 border border-yellow-200 rounded-xl p-6 mt-6">
+          <h3 class="font-bold text-yellow-800 mb-3"><i class="fas fa-exclamation-triangle mr-2"></i>Pendências e Verificações</h3>
+          <ul class="text-sm text-yellow-900 space-y-1 list-disc list-inside">
+            <li>Verificar se há aspirador de pó funcionando.</li>
+            <li>Definir responsáveis e frequências pendentes.</li>
+            <li>Verificar diariamente a reposição de papel higiênico, sabonete e papel-toalha. (já incluído como tarefa diária)</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal for marking done -->
+  <div id="modal" class="fixed inset-0 bg-black bg-opacity-50 hidden flex items-center justify-center z-50">
+    <div class="bg-white rounded-xl p-6 w-full max-w-md mx-4">
+      <h3 class="text-xl font-bold mb-4">Marcar tarefa como feita</h3>
+      <p id="modal-task-name" class="mb-4 text-gray-700"></p>
+      <label class="block text-sm font-medium mb-2">Quem executou?</label>
+      <div class="grid grid-cols-1 gap-2 mb-6" id="people-buttons"></div>
+      <div class="flex gap-3">
+        <button id="confirm-done" class="flex-1 bg-green-600 text-white py-2 rounded-lg hover:bg-green-700">Confirmar</button>
+        <button id="cancel-modal" class="flex-1 bg-gray-300 text-gray-800 py-2 rounded-lg hover:bg-gray-400">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Data
+    const people = [
+      { name: "William", color: "bg-blue-500", text: "text-blue-700", border: "border-blue-500" },
+      { name: "Guilherme", color: "bg-green-500", text: "text-green-700", border: "border-green-500" },
+      { name: "Wallace", color: "bg-amber-500", text: "text-amber-700", border: "border-amber-500" }
+    ];
+
+    const tasks = [
+      { id: 1, name: "Preparo e organização do café da manhã", freq: "daily", section: "1. Na chegada – Café da manhã", defaultPerson: "William" },
+      { id: 2, name: "Preparo do café na cozinha de baixo (exclusivamente durante a manhã)", freq: "mon_thu", section: "1. Na chegada – Café da manhã", defaultPerson: "Wallace" },
+      { id: 3, name: "Limpeza dos banheiros", freq: "daily", section: "2. Prioridades após a reza" },
+      { id: 4, name: "Limpeza da cozinha dos funcionários", freq: "daily", section: "2. Prioridades após a reza" },
+      { id: 5, name: "Limpeza do saguão", freq: "daily", section: "2. Prioridades após a reza" },
+      { id: 6, name: "Limpeza da sala do rabino", freq: "daily", section: "2. Prioridades após a reza" },
+      { id: 7, name: "Limpeza da sala da administração", freq: "daily", section: "2. Prioridades após a reza" },
+      { id: 8, name: "Retirada dos lixos", freq: "daily", section: "2. Prioridades após a reza" },
+      { id: 9, name: "Limpeza do salão principal, especialmente do chão", freq: "daily", section: "3. Rotina após o almoço" },
+      { id: 10, name: "Limpeza dos bancos da sinagoga", freq: "weekly", section: "3. Rotina após o almoço", note: "1x por semana" },
+      { id: 11, name: "Passar pano na área do Ner Olam", freq: "weekly", section: "3. Rotina após o almoço", note: "1x por semana" },
+      { id: 12, name: "Limpeza dos vidros e janelas", freq: "to_define", section: "3. Rotina após o almoço", note: "A definir" },
+      { id: 13, name: "Limpeza dos corrimões", freq: "daily", section: "3. Rotina após o almoço" },
+      { id: 14, name: "Limpeza da porta das mulheres", freq: "daily", section: "3. Rotina após o almoço" },
+      { id: 15, name: "Limpeza da porta dos homens", freq: "daily", section: "3. Rotina após o almoço" },
+      { id: 16, name: "Limpeza do banheiro feminino do andar superior", freq: "mon_thu", section: "3. Rotina após o almoço" },
+      { id: 17, name: "Limpeza e organização dos dourados", freq: "tue_thu", section: "3. Rotina após o almoço" },
+      { id: 18, name: "Limpeza das escadas", freq: "daily", section: "3. Rotina após o almoço" },
+      { id: 19, name: "Aspirar os tapetes dos andares superiores", freq: "to_define", section: "3. Rotina após o almoço", note: "A definir" },
+      { id: 20, name: "Limpeza e organização da área dos jovens", freq: "weekly", section: "3. Rotina após o almoço", note: "1x por semana" },
+      { id: 21, name: "Limpeza da área dos fundos", freq: "weekly", section: "3. Rotina após o almoço", note: "1x por semana" },
+      { id: 22, name: "Verificação de lâmpadas apagadas ou queimadas", freq: "weekly", section: "3. Rotina após o almoço", note: "Semanal" },
+      { id: 23, name: "Verificação diária de reposição de papel higiênico, sabonete e papel-toalha", freq: "daily", section: "4. Verificações" },
+      { id: 24, name: "Verificar se há aspirador de pó funcionando", freq: "weekly", section: "4. Verificações", note: "Verificar funcionamento" }
+    ];
+
+    // State
+    let currentDate = new Date();
+    let selectedDate = new Date();
+    let completions = JSON.parse(localStorage.getItem('synagogueCleanings') || '{}');
+    let currentModalTask = null;
+    let selectedPerson = null;
+
+    // Helpers
+    function formatDateKey(date) {
+      return date.toISOString().split('T')[0];
+    }
+
+    function formatDisplayDate(date) {
+      return date.toLocaleDateString('pt-BR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+    }
+
+    function getDayOfWeek(date) {
+      return date.getDay(); // 0=Dom, 1=Seg, ...
+    }
+
+    function isTaskDue(task, date) {
+      const day = getDayOfWeek(date);
+      switch (task.freq) {
+        case 'daily': return true;
+        case 'mon_thu': return day === 1 || day === 4;
+        case 'tue_thu': return day === 2 || day === 4;
+        case 'weekly': return true;
+        case 'to_define': return true;
+        default: return true;
+      }
+    }
+
+    function getWeekKey(date) {
+      const d = new Date(date);
+      const day = d.getDay();
+      const diff = d.getDate() - day + (day === 0 ? -6 : 1);
+      const monday = new Date(d.setDate(diff));
+      return formatDateKey(monday);
+    }
+
+    function isWeeklyDoneThisWeek(taskId, date) {
+      const weekKey = getWeekKey(date);
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(weekKey);
+        d.setDate(d.getDate() + i);
+        const key = formatDateKey(d);
+        if (completions[key] && completions[key][taskId]) return true;
+      }
+      return false;
+    }
+
+    function saveCompletions() {
+      localStorage.setItem('synagogueCleanings', JSON.stringify(completions));
+    }
+
+    function getCompletion(date, taskId) {
+      const key = formatDateKey(date);
+      return completions[key]?.[taskId] || null;
+    }
+
+    function renderCalendar() {
+      const year = currentDate.getFullYear();
+      const month = currentDate.getMonth();
+      document.getElementById('month-year').textContent = currentDate.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+
+      const grid = document.getElementById('calendar-grid');
+      grid.innerHTML = '';
+
+      const firstDay = new Date(year, month, 1).getDay();
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+      for (let i = 0; i < firstDay; i++) {
+        grid.innerHTML += '<div></div>';
+      }
+
+      const today = new Date();
+      for (let day = 1; day <= daysInMonth; day++) {
+        const date = new Date(year, month, day);
+        const isToday = date.toDateString() === today.toDateString();
+        const isSelected = date.toDateString() === selectedDate.toDateString();
+        const key = formatDateKey(date);
+
+        let classes = 'calendar-day p-2 rounded-lg cursor-pointer hover:bg-gray-100 text-center';
+        if (isToday) classes += ' today';
+        if (isSelected) classes += ' selected bg-blue-600 text-white';
+
+        const dueTasks = tasks.filter(t => isTaskDue(t, date));
+        if (dueTasks.length > 0) classes += ' has-tasks';
+
+        grid.innerHTML += `<div class="${classes}" data-date="${key}" onclick="selectDate('${key}')">${day}</div>`;
+      }
+    }
+
+    function selectDate(key) {
+      selectedDate = new Date(key + 'T12:00:00');
+      renderCalendar();
+      renderTasks();
+    }
+
+    function renderTasks() {
+      const container = document.getElementById('tasks-container');
+      const title = document.getElementById('selected-date-title');
+      const progress = document.getElementById('progress-text');
+
+      title.textContent = formatDisplayDate(selectedDate);
+
+      const dueTasks = tasks.filter(t => isTaskDue(t, selectedDate));
+      const doneCount = dueTasks.filter(t => {
+        if (t.freq === 'weekly' || t.freq === 'to_define') {
+          return isWeeklyDoneThisWeek(t.id, selectedDate) || getCompletion(selectedDate, t.id);
+        }
+        return getCompletion(selectedDate, t.id);
+      }).length;
+
+      progress.textContent = `${doneCount} de ${dueTasks.length} tarefas concluídas`;
+
+      const sections = {};
+      dueTasks.forEach(task => {
+        if (!sections[task.section]) sections[task.section] = [];
+        sections[task.section].push(task);
+      });
+
+      container.innerHTML = '';
+      Object.keys(sections).forEach(section => {
+        container.innerHTML += `<h3 class="text-lg font-semibold text-gray-700 mt-6 mb-2 border-b pb-1">${section}</h3>`;
+        sections[section].forEach(task => {
+          const completion = getCompletion(selectedDate, task.id);
+          const weeklyDone = (task.freq === 'weekly' || task.freq === 'to_define') && isWeeklyDoneThisWeek(task.id, selectedDate);
+          const isDone = !!completion || weeklyDone;
+
+          const person = completion?.person || (weeklyDone ? 'Concluído esta semana' : null);
+          const time = completion?.time || '';
+
+          let statusClass = isDone ? 'done' : 'pending';
+          let personHtml = '';
+          if (person && person !== 'Concluído esta semana') {
+            const p = people.find(pe => pe.name === person);
+            personHtml = `
+              <div class="flex items-center gap-2 mt-1">
+                <div class="color-bar h-5 ${p ? p.color : 'bg-gray-400'}"></div>
+                <span class="text-sm font-medium">${person}</span>
+                <span class="text-xs text-gray-500">${time}</span>
+              </div>`;
+          } else if (weeklyDone) {
+            personHtml = `<div class="text-sm text-green-600 mt-1"><i class="fas fa-check-circle"></i> Concluído esta semana</div>`;
+          }
+
+          const noteHtml = task.note ? `<span class="text-xs bg-gray-200 text-gray-700 px-2 py-0.5 rounded ml-2">${task.note}</span>` : '';
+
+          container.innerHTML += `
+            <div class="task-card ${statusClass} p-4 rounded-lg border flex items-start gap-3">
+              <input type="checkbox" class="mt-1 w-5 h-5 accent-green-600" ${isDone ? 'checked' : ''} 
+                     onchange="toggleTask(${task.id}, this.checked)" data-task="${task.id}">
+              <div class="flex-1">
+                <div class="font-medium text-gray-800">${task.name}${noteHtml}</div>
+                ${personHtml}
+              </div>
+            </div>`;
+        });
+      });
+    }
+
+    function toggleTask(taskId, checked) {
+      if (checked) {
+        currentModalTask = tasks.find(t => t.id === taskId);
+        document.getElementById('modal-task-name').textContent = currentModalTask.name;
+        selectedPerson = currentModalTask.defaultPerson || null;
+
+        const buttons = document.getElementById('people-buttons');
+        buttons.innerHTML = people.map(p => `
+          <button class="person-btn p-3 border-2 rounded-lg text-left flex items-center gap-3 hover:bg-gray-50 ${selectedPerson === p.name ? 'border-blue-500 bg-blue-50' : 'border-gray-200'}"
+                  data-person="${p.name}" onclick="selectPerson('${p.name}', this)">
+            <div class="color-bar h-8 ${p.color}"></div>
+            <span class="font-medium">${p.name}</span>
+          </button>
+        `).join('');
+
+        document.getElementById('modal').classList.remove('hidden');
+      } else {
+        const key = formatDateKey(selectedDate);
+        if (completions[key] && completions[key][taskId]) {
+          delete completions[key][taskId];
+          if (Object.keys(completions[key]).length === 0) delete completions[key];
+          saveCompletions();
+          renderTasks();
+          renderCalendar();
+        }
+      }
+    }
+
+    function selectPerson(name, btn) {
+      selectedPerson = name;
+      document.querySelectorAll('.person-btn').forEach(b => {
+        b.classList.remove('border-blue-500', 'bg-blue-50');
+        b.classList.add('border-gray-200');
+      });
+      btn.classList.add('border-blue-500', 'bg-blue-50');
+      btn.classList.remove('border-gray-200');
+    }
+
+    document.getElementById('confirm-done').onclick = () => {
+      if (!selectedPerson || !currentModalTask) return;
+      const key = formatDateKey(selectedDate);
+      if (!completions[key]) completions[key] = {};
+      const now = new Date();
+      completions[key][currentModalTask.id] = {
+        person: selectedPerson,
+        time: now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+        datetime: now.toISOString()
+      };
+      saveCompletions();
+      document.getElementById('modal').classList.add('hidden');
+      renderTasks();
+      renderCalendar();
+    };
+
+    document.getElementById('cancel-modal').onclick = () => {
+      document.getElementById('modal').classList.add('hidden');
+      renderTasks();
+    };
+
+    document.getElementById('prev-month').onclick = () => {
+      currentDate.setMonth(currentDate.getMonth() - 1);
+      renderCalendar();
+    };
+    document.getElementById('next-month').onclick = () => {
+      currentDate.setMonth(currentDate.getMonth() + 1);
+      renderCalendar();
+    };
+    document.getElementById('today-btn').onclick = () => {
+      currentDate = new Date();
+      selectedDate = new Date();
+      renderCalendar();
+      renderTasks();
+    };
+
+    renderCalendar();
+    renderTasks();
+  </script>
+</body>
+</html>
